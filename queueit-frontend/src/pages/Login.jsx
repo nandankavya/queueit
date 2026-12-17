@@ -1,5 +1,6 @@
+import PasswordField from '../components/PasswordField.jsx';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Ticket } from 'lucide-react';
 import Shell from '../components/Shell.jsx';
 import { TicketStackIllustration } from '../components/Illustrations.jsx';
@@ -15,6 +16,8 @@ export default function Login() {
   const { login } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const destination = state?.from?.startsWith('/venues/') ? state.from : '/';
 
   const submit = async (ev) => {
     ev.preventDefault();
@@ -26,7 +29,7 @@ export default function Login() {
       showToast(`Welcome back, ${res.user.name.split(' ')[0]}!`, 'success');
       if (res.user.role === 'vendor' || res.user.role === 'staff') navigate('/vendor');
       else if (res.user.role === 'admin') navigate('/admin');
-      else navigate('/');
+      else navigate(destination);
     } catch (err) {
       setError(err.message || 'Login failed');
     } finally {
@@ -43,8 +46,8 @@ export default function Login() {
               <div className="illustration-wrap" style={{ justifyContent: 'flex-start' }}>
                 <TicketStackIllustration size={150} />
               </div>
-              <h2>Welcome back</h2>
-              <p>Log in with the email you registered with — that's also where your queue updates land.</p>
+              <h2>Your place in line,<br/>wherever you are.</h2>
+              <p>Check your place, book a visit or manage your venue.</p>
             </div>
           </div>
 
@@ -55,12 +58,12 @@ export default function Login() {
             {error && <div className="error-box">{error}</div>}
             <form onSubmit={submit}>
               <div className="field">
-                <label>Email</label>
-                <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoFocus />
+                <label htmlFor="email">Email</label>
+                <input id="email" autoComplete="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoFocus />
               </div>
               <div className="field">
-                <label>Password</label>
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+                <label htmlFor="password">Password</label>
+                <PasswordField id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
               </div>
               <button className="btn primary block" disabled={submitting} style={{ marginTop: 6 }}>
                 {submitting ? 'Logging in…' : 'Log in'}
@@ -68,7 +71,7 @@ export default function Login() {
             </form>
 
             <p className="muted" style={{ textAlign: 'center', marginTop: 16 }}>
-              New here? <a href="/register" style={{ color: 'var(--accent-ink)', fontWeight: 600 }}>Create an account</a>
+              New here? <Link state={state} to="/register" style={{ color: 'var(--accent-ink)', fontWeight: 600 }}>Create an account</Link>
             </p>
           </div>
         </div>

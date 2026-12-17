@@ -289,6 +289,11 @@ function OverviewTab({ venue, refreshVenue }) {
         <div className="error-box"><AlertTriangle size={14} style={{ verticalAlign: -2, marginRight: 6 }} />Your venue application was rejected. Update your details and contact support.</div>
       )}
 
+      <div className="queue-summary">
+        <div><small>Services</small><strong>{venue.queues?.length || 0}</strong></div>
+        <div><small>Active queues</small><strong>{venue.queues?.filter(q => q.isActive).length || 0}</strong></div>
+        <div><small>Venue</small><strong>{venue.pausedToday ? 'On break' : venue.approvalStatus || '—'}</strong></div>
+      </div>
       <CancellationPopup pendingActions={pendingActions} onResolved={loadPending} />
 
       <div className="btn-row" style={{ marginBottom: 16 }}>
@@ -614,6 +619,7 @@ function StaffDashboard() {
           <h1 style={{ fontSize: 24 }}>{scope.venue.name}</h1>
           <p className="muted">You can manage {scope.queues.length} assigned queue{scope.queues.length === 1 ? '' : 's'}.</p>
         </div>
+        <h2 className="area-title">Assigned queues</h2>
         {scope.queues.length === 0 ? (
           <div className="card"><div className="center-note">No queues assigned to you yet.</div></div>
         ) : (
@@ -671,14 +677,15 @@ export default function VendorDashboard() {
             {TABS.map((t) => {
               const Icon = t.icon;
               return (
-                <div key={t.key} className={`tab-stub ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+                <button key={t.key} aria-pressed={tab === t.key} className={`tab-stub ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
                   <Icon size={15} /> {t.label}
-                </div>
+                </button>
               );
             })}
           </div>
 
-          <div>
+          <div className="workspace-panel">
+            <h2 className="area-title">{TABS.find(t => t.key === tab)?.label}</h2>
             {tab === 'overview' && <OverviewTab venue={venue} refreshVenue={refreshVenue} />}
             {tab === 'records' && <RecordsTab />}
             {tab === 'staff' && <StaffTab />}

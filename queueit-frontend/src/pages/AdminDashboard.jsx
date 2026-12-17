@@ -386,7 +386,7 @@ export default function AdminDashboard() {
       <div className="page-wide">
         <div className="page-header">
           <p className="eyebrow"><ShieldCheck size={13} /> Platform admin</p>
-          <h1 style={{ fontSize: 26 }}>Admin panel</h1>
+          <h1 style={{ fontSize: 26 }}>Platform overview</h1>
         </div>
 
         <div className="dash-shell">
@@ -394,14 +394,15 @@ export default function AdminDashboard() {
             {TABS.map((t) => {
               const Icon = t.icon;
               return (
-                <div key={t.key} className={`tab-stub ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+                <button key={t.key} aria-pressed={tab === t.key} className={`tab-stub ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
                   <Icon size={15} /> {t.label}
-                </div>
+                </button>
               );
             })}
           </div>
 
-          <div>
+          <div className="workspace-panel admin-panel">
+            <h2 className="area-title">{TABS.find(t => t.key === tab)?.label}</h2>
             {tab === 'approvals' && <ApprovalsTab onChanged={loadVenues} />}
             {tab === 'live' && <LiveOversightTab onSelectVenue={() => setTab('records')} />}
             {tab === 'records' && <RecordsTab venues={venues} />}

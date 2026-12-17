@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, Coffee, ArrowRight, Navigation, Clock3 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Scissors, Stethoscope, Dumbbell, Store, Search, MapPin, Coffee, ArrowRight, Navigation, Clock3 } from 'lucide-react';
 import Shell from '../components/Shell.jsx';
 import { CardSkeleton } from '../components/Skeleton.jsx';
-import { TicketStackIllustration } from '../components/Illustrations.jsx';
 import { api } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import { useBrowserLocation, distanceKm, approxTravelMinutes } from '../geo.js';
-import { useCountUp } from '../useCountUp.js';
+
+function VenueIcon({category}) {
+  const Icon = /salon|barber|spa/i.test(category) ? Scissors
+    : /clinic|hospital|health/i.test(category) ? Stethoscope
+    : /gym|fitness/i.test(category) ? Dumbbell
+    : /cafe|food|restaurant/i.test(category) ? Coffee : Store;
+  return <span className="venue-icon"><Icon size={23} /></span>;
+}
 
 export default function Home() {
   const [venues, setVenues] = useState([]);
@@ -15,13 +21,21 @@ export default function Home() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const [openOnly, setOpenOnly] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   const { coords, status } = useBrowserLocation();
-  const venueCount = useCountUp(venues.length);
 
   useEffect(() => {
-    api.listVenues().then((res) => setVenues(res.venues || [])).finally(() => setLoading(false));
-  }, []);
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    api.listVenues()
+      .then(res => active && setVenues(res.venues || []))
+      .catch(() => active && setFailed(true))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [attempt]);
 
   const categories = useMemo(() => {
     const set = new Set(venues.map((v) => v.category).filter(Boolean));
@@ -40,7 +54,9 @@ export default function Home() {
 
   const filtered = withDistance
     .filter((v) => {
-      const matchesSearch = v.name.toLowerCase().includes(search.toLowerCase()) || v.category?.toLowerCase().includes(search.toLowerCase());
+      const matchesSearch = [v.name, v.address, v.category].some(value =>
+        value?.toLowerCase().includes(search.trim().toLowerCase()));
+      if (openOnly && (v.pausedToday || v.scheduledBreak)) return false;
       const matchesCategory = category === 'all' || v.category === category;
       return matchesSearch && matchesCategory;
     })
@@ -53,49 +69,27 @@ export default function Home() {
 
   return (
     <Shell>
-      <div className="page-wide">
-        <div className="hero">
-          <div className="hero-content" style={{ display: 'flex', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-            <div>
-              <h1>{user ? `Welcome back, ${user.name?.split(' ')[0]}` : 'Skip the line. Not the service.'}</h1>
-              <p>Join or book queues at your favourite barbers, clinics, gyms and cafes — then track your position live, right from your phone.</p>
-              <div className="hero-stats">
-                <div className="hero-stat"><div className="num count-up">{venueCount}</div><div className="lbl">Venues live</div></div>
-                <div className="hero-stat"><div className="num">0 min</div><div className="lbl">Standing around</div></div>
-                {status === 'granted' && <div className="hero-stat"><div className="num"><Navigation size={20} /></div><div className="lbl">Sorted near you</div></div>}
-              </div>
-            </div>
-            <div className="illustration-wrap" style={{ flexShrink: 0 }}>
-              <TicketStackIllustration size={160} />
-            </div>
+      <div className="page-wide directory">
+        <section className="intro">
+          <div>
+            <h1>{user ? <>Welcome back,<br/><em>{user.name?.split(' ')[0]}</em></> : <>Skip the line.<br/><em>Keep your time.</em></>}</h1>
+            <p>Join a queue from anywhere and follow your turn live.</p>
+            <label className="finder"><Search size={21}/><input type="search" aria-label="Search venues, areas or categories" placeholder="Search by name or area" value={search} onChange={e=>setSearch(e.target.value)}/></label>
           </div>
-        </div>
-
-        <div className="page-header">
-          <p className="eyebrow">Browse</p>
-          <h2 style={{ fontSize: 22, margin: 0 }}>{status === 'granted' ? 'Venues near you' : 'Nearby venues'}</h2>
-        </div>
-
-        {status === 'denied' && (
-          <div className="info-box">
-            <MapPin size={14} style={{ verticalAlign: -2, marginRight: 6 }} />
-            Location access was declined — enable it in your browser to see venues sorted by distance.
+          <div className="pass" aria-hidden="true">
+            <header>QueueIt <small> SAMPLE TICKET </small></header>
+            <strong>A–024</strong>
+            <footer><span>Position<b>3rd</b></span><span>Est. wait<b>12 min</b></span></footer>
+            <div/>
           </div>
-        )}
-
-        <div className="filter-bar" style={{ marginBottom: 18 }}>
-          <div className="filter-field" style={{ flex: 1, minWidth: 220 }}>
-            <label>Search</label>
-            <div style={{ position: 'relative' }}>
-              <Search size={14} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--muted-soft)' }} />
-              <input style={{ paddingLeft: 30 }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search venues or categories…" />
-            </div>
-          </div>
+        </section>
+        <div className="discover">
+          <h2>{status === 'granted' ? 'Venues near you' : 'Explore venues'} <small aria-live="polite">{!loading && !failed && filtered.length}</small></h2>
+          <label><input type="checkbox" checked={openOnly} onChange={e=>setOpenOnly(e.target.checked)}/> Open now</label>
         </div>
-
         <div className="chip-row">
           {categories.map((c) => (
-            <button key={c} className={`chip ${category === c ? 'active' : ''}`} onClick={() => setCategory(c)}>
+            <button key={c} aria-pressed={category === c} className={`chip ${category === c ? 'active' : ''}`} onClick={() => setCategory(c)}>
               {c === 'all' ? 'All categories' : c}
             </button>
           ))}
@@ -103,18 +97,21 @@ export default function Home() {
 
         {loading ? (
           <div className="card-grid"><CardSkeleton count={4} /></div>
+        ) : failed ? (
+          <div className="card" role="alert">Couldn’t load venues. <button className="chip" onClick={()=>retry(n=>n+1)}>Try again</button></div>
         ) : filtered.length === 0 ? (
           <div className="card">
             <div className="center-note">
               <Coffee size={30} />
-              <p>No venues match your search yet.</p>
+              {venues.length ? <><p>No venues match these filters.</p><button className="chip" onClick={()=>{setSearch('');setCategory('all');setOpenOnly(false)}}>Clear filters</button></> : <p>No venues are listed yet.</p>}
             </div>
           </div>
         ) : (
           <div className="card-grid">
             {filtered.map((v) => (
-              <div className="card interactive" key={v._id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/venues/${v._id}`)}>
+              <Link className="card interactive" key={v._id} to={`/venues/${v._id}`}>
                 <div className="card-row">
+                  <VenueIcon category={v.category}/>
                   <div>
                     <p className="card-title">{v.name}</p>
                     <p className="card-sub"><MapPin size={12} style={{ verticalAlign: -1, marginRight: 3 }} />{v.address}</p>
@@ -145,7 +142,7 @@ export default function Home() {
                     View queues <ArrowRight size={13} />
                   </span>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         )}

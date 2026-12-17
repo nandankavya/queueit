@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Ticket, LogOut, LayoutDashboard, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../AuthContext.jsx';
 
@@ -16,32 +16,32 @@ export default function Shell({ children }) {
       <div className="bg-layer" />
       <nav className="topnav">
         <div className="topnav-inner">
-          <div className="brand" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
-            <span className="brand-mark">Q</span>
-            Queue<span className="accent">It</span>
+          <Link className="brand" to="/">
+            <span className="brand-mark"><Ticket size={20}/></span>
+            <span>Queue<span className="accent">It</span></span>
             <span className="tag">beta</span>
-          </div>
+          </Link>
 
           <div className="nav-links">
-            <a onClick={() => navigate('/')} className="navlink">Browse</a>
+            <Link to="/" className="navlink">Browse</Link>
 
             {!user && (
               <>
-                <a onClick={() => navigate('/register')} className="navlink">Sign up</a>
+                <Link to="/register" className="navlink">Sign up</Link>
                 <span className="nav-divider" />
                 <button className="btn sm primary" onClick={() => navigate('/login')}>Log in</button>
               </>
             )}
 
             {user && (user.role === 'vendor' || user.role === 'staff') && (
-              <a onClick={() => navigate('/vendor')} className="navlink">
+              <Link to="/vendor" className="navlink">
                 <LayoutDashboard size={15} /> Dashboard
-              </a>
+              </Link>
             )}
             {user && user.role === 'admin' && (
-              <a onClick={() => navigate('/admin')} className="navlink">
+              <Link to="/admin" className="navlink">
                 <ShieldCheck size={15} /> Admin panel
-              </a>
+              </Link>
             )}
 
             {user && (

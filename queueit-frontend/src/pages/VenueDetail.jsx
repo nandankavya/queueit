@@ -34,7 +34,7 @@ export default function VenueDetail() {
   useEffect(() => { load(); }, [id]);
 
   const handleJoin = async (queueId) => {
-    if (!user) return navigate('/login');
+    if (!user) return navigate('/login', { state: { from: window.location.pathname } });
     if (user.role !== 'user') return showToast('Only customer accounts can join a queue', 'error');
     setJoining(queueId);
     try {
@@ -115,8 +115,8 @@ export default function VenueDetail() {
           </div>
         </div>
 
-        <p className="section-title" style={{ marginBottom: 14 }}>Queues & services</p>
 
+        <h2 className="area-title">Service queues <small>{queues.length}</small></h2>
         {queues.length === 0 ? (
           <div className="card"><div className="center-note">No queues set up yet — check back soon.</div></div>
         ) : (

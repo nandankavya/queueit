@@ -68,7 +68,7 @@ export default function LiveTracking() {
 
   return (
     <Shell>
-      <div className="page" style={{ maxWidth: 500 }}>
+      <div className="page tracking">
         <div className="page-header">
           <p className="eyebrow">
             {live ? <><span className="live-pulse-dot" /> Live</> : 'Live tracking'}
@@ -100,7 +100,7 @@ export default function LiveTracking() {
 
         {status === 'waiting' && (
           <>
-            <div className="card" style={{ paddingLeft: 20 }}>
+            <div className="card progress-ticket" aria-live="polite">
               {isYourTurn ? (
                 <div className="eta-board" style={{ background: 'var(--teal)' }}>
                   <p className="eta-label" style={{ color: 'rgba(255,255,255,0.75)' }}>It's your turn</p>
@@ -111,14 +111,14 @@ export default function LiveTracking() {
                 <div className="eta-board">
                   <p className="eta-label">Estimated wait</p>
                   <p className="eta-number">{data.estimatedMinutesRemaining}</p>
-                  <p className="eta-unit">minutes (estimate — can shift)</p>
+                  <p className="eta-unit">minutes</p>
                 </div>
               )}
 
               <div className="btn-row" style={{ marginTop: 16, marginBottom: 10 }}>
                 <span className="badge neutral"><Users size={12} /> {data.position} ahead of you</span>
                 {data.nowServing != null && <span className="badge">Now serving #{data.nowServing}</span>}
-                {isBooked && <span className="badge pending">Booked slot</span>}
+                {isBooked && <span className="badge pending">Booked · {new Date(data.token.scheduledFor).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</span>}
               </div>
 
               <QueueVisualizer count={data.position + 1} yourPosition={data.position} />
@@ -129,6 +129,7 @@ export default function LiveTracking() {
             </button>
           </>
         )}
+        {status !== 'waiting' && <button className="btn primary block" onClick={()=>navigate('/')}>Explore venues</button>}
       </div>
 
       <ConfirmModal
