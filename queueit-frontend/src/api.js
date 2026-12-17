@@ -1,3 +1,4 @@
+import { displayFields } from "./presentation.js";
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const request = async (path, { method = 'GET', body, auth = true } = {}) => {
@@ -20,7 +21,7 @@ const request = async (path, { method = 'GET', body, auth = true } = {}) => {
     return res.blob();
   }
 
-  const data = await res.json().catch(() => ({}));
+  const data = await res.text().then(text => JSON.parse(text, displayFields)).catch(() => ({}));
 
   if (!res.ok) {
     const err = new Error(data.message || 'Something went wrong');
