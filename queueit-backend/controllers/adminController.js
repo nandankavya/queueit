@@ -277,10 +277,25 @@ const getAnalyticsCsv = async (req, res) => {
 // ---------- Notification feed (demo visibility into the mock transport) ----------
 
 const getNotificationFeed = async (req, res) => {
-  res.json({ notifications: notify.getRecent(50), provider: notify.provider, liveSendingEnabled: notify.isLiveSendingEnabled() });
+  res.json({ notifications: notify.getRecent(50), provider: notify.provider, testMode: notify.testMode, liveSendingEnabled: notify.isLiveSendingEnabled() });
+};
+
+let nextTestAt = 0;
+const testEmail = async (req, res) => {
+  if (!notify.isLiveSendingEnabled()) return res.status(409).json({ message: 'Email is disabled.' });
+  const to = notify.testMode ? req.body?.email : req.user.email;
+  if (typeof to !== 'string' || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) {
+    return res.status(400).json({message: 'Enter the Resend account email.'});
+  }
+  if (Date.now() < nextTestAt) return res.status(429).json({message:'Wait one minute before testing again.'});
+  nextTestAt = Date.now() + 60000;
+  const result = await notify.testEmail(to);
+  if (!result.delivered) return res.status(502).json({message: 'Test submission failed. Check your sender settings and recipient.'});
+  res.json({message:'Accepted by ' + notify.provider + '. Check your inbox.'});
 };
 
 module.exports = {
+  testEmail,
   getPendingVendors, approveVendor, rejectVendor, toggleSuspendVenue, getAllVenues,
   getApprovalHistory, getVenueActivityRecords, getAnalytics, getAnalyticsCsv, getNotificationFeed
 };

@@ -88,5 +88,6 @@ export const api = {
   getVenueActivityRecords: (venueId, params) => request(`/admin/records/venue/${venueId}${qs(params)}`),
   getAnalytics: (params) => request(`/admin/analytics${qs(params)}`),
   getAnalyticsCsvBlob: (params) => request(`/admin/analytics/csv${qs(params)}`),
+  testEmail: email => request('/admin/notifications/test', {method: 'POST', body: {email}}),
   getNotificationFeed: () => request('/admin/notifications')
 };

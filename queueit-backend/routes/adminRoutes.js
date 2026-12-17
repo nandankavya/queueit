@@ -11,7 +11,7 @@ const {
   getVenueActivityRecords,
   getAnalytics,
   getAnalyticsCsv,
-  getNotificationFeed
+  testEmail, getNotificationFeed
 } = require('../controllers/adminController');
 
 router.use(protect, requireRole('admin'));
@@ -29,6 +29,7 @@ router.get('/records/venue/:venueId', getVenueActivityRecords);
 router.get('/analytics', getAnalytics);
 router.get('/analytics/csv', getAnalyticsCsv);
 
+router.post('/notifications/test', testEmail);
 router.get('/notifications', getNotificationFeed);
 
 module.exports = router;

@@ -44,6 +44,10 @@ async function send(to, subject, message, meta = {}) {
 
 module.exports = {
   provider,
+  testMode: httpsMail && /onboarding@resend\.dev/i.test(EMAIL_FROM),
+  testEmail: to => send(to, 'QueueIt · Email delivery test',
+    'Your QueueIt backend sent this test through ' + provider + '. No booking was created. No action is needed.'),
+
   booking: (user, queue, token) => send(user.email, 'Booking confirmed — ' + queue.name,
     'Token #' + token.tokenNumber + ' for ' + queue.name + ' is booked for ' +
     token.scheduledFor.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST. Track your visit at ' +

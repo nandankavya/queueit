@@ -325,12 +325,17 @@ function AnalyticsTab({ venues }) {
 // ---------- Notifications feed ----------
 
 function NotificationsTab() {
+  const [testMode, setTestMode] = useState(false);
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [liveSendingEnabled, setLiveSendingEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
     api.getNotificationFeed().then((res) => {
+      setTestMode(Boolean(res.testMode));
       setNotifications(res.notifications || []);
       setLiveSendingEnabled(res.liveSendingEnabled);
     }).finally(() => setLoading(false));
@@ -342,9 +347,22 @@ function NotificationsTab() {
       <p className="section-title"><Mail size={16} /> Email notifications</p>
       <div className="info-box" style={!liveSendingEnabled ? { background: 'var(--line-soft)', color: 'var(--muted)', borderColor: 'var(--line)' } : {}}>
         {loading ? 'Checking email settings…' : liveSendingEnabled
-          ? 'Sending enabled. Accepted means the provider accepted the message. Inbox delivery is unconfirmed.'
+          ? testMode ? 'Resend test mode. Only the Resend account email can receive messages. Verify a sending domain to reach customers.' : 'Sending enabled. Accepted means the provider accepted the message. Inbox delivery is unconfirmed.'
           : 'Automatic email is disabled. Configure RESEND_API_KEY and EMAIL_FROM or SMTP on the backend.'}
       </div>
+      {liveSendingEnabled && <form className="filter-bar" onSubmit={async event => {
+        event.preventDefault();
+        setBusy(true);
+        try { setResult((await api.testEmail(email.trim())).message); load(); }
+        catch (err) { setResult(err.message); }
+        finally { setBusy(false); }
+      }}>
+        {testMode && <label className="filter-field">Resend account email
+          <input type="email" required value={email} onChange={e => setEmail(e.target.value)} />
+        </label>}
+        <button className="btn primary" disabled={busy}>{busy ? 'Sending…' : testMode ? 'Send test email' : 'Send test to my admin email'}</button>
+        <span role="status">{result}</span>
+      </form>}
       {loading ? <CardSkeleton count={2} /> : (
         <DataTable
           columns={[
