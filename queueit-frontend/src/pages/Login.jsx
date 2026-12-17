@@ -17,7 +17,7 @@ export default function Login() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const destination = state?.from?.startsWith('/venues/') ? state.from : '/';
+  const destination = /^\/(venues|track)\//.test(state?.from) ? state.from : '/';
 
   const submit = async (ev) => {
     ev.preventDefault();

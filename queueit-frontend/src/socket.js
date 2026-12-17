@@ -17,10 +17,13 @@ export function useSocketRoom(room, event, handler) {
   useEffect(() => {
     if (!room) return undefined;
     const s = getSocket();
-    s.emit('join', room);
+    const join = () => s.emit('join', room);
+    s.on('connect', join);
+    if (s.connected) join();
     if (event && handler) s.on(event, handler);
     return () => {
-      s.emit('leave', room);
+      s.off('connect', join);
+      if (s.connected) s.emit('leave', room);
       if (event && handler) s.off(event, handler);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

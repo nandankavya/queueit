@@ -1,52 +1,53 @@
-// Every notification in QueueIt is now email (moved off the earlier SMS mock —
-// email is what registration actually requires, so it's the one channel every
-// user is guaranteed to have). If SMTP_HOST/SMTP_USER/SMTP_PASS are set in .env,
-// this sends real mail via Nodemailer. If not, it falls back to logging the
-// email to the console + an in-memory feed (GET /api/admin/notifications) so the
-// whole app still works end-to-end with zero setup.
-
 const nodemailer = require('nodemailer');
-
 const recent = [];
-const MAX_LOG = 200;
+const { RESEND_API_KEY, EMAIL_FROM, SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
+const port = Number(process.env.SMTP_PORT) || 587;
+const httpsMail = Boolean(RESEND_API_KEY && EMAIL_FROM);
+const smtp = !httpsMail && SMTP_HOST && SMTP_USER && SMTP_PASS && nodemailer.createTransport({
+  host: SMTP_HOST, port, secure: port === 465, requireTLS: port !== 465,
+  auth: { user: SMTP_USER, pass: SMTP_PASS }, connectionTimeout: 10000, socketTimeout: 15000
+});
+const provider = httpsMail ? 'Resend' : smtp ? 'SMTP' : 'Disabled';
 
-let transporter = null;
-const smtpConfigured = process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS;
-
-if (smtpConfigured) {
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: Number(process.env.SMTP_PORT) === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-  });
+async function send(to, subject, message, meta = {}) {
+  const entry = { to: to || 'Missing address', subject, message, meta, at: new Date(),
+    status: 'Sending', delivered: false, id: require('crypto').randomUUID() };
+  recent.unshift(entry);
+  if (recent.length > 200) recent.pop();
+  if (!to || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) {
+    entry.status = 'Invalid recipient';
+    return entry;
+  }
+  const mail = { from: EMAIL_FROM || SMTP_USER, to, subject, text: message };
+  try {
+    if (httpsMail) {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(mail), signal: AbortSignal.timeout(12000)
+      });
+      if (!res.ok || !(await res.json()).id) throw new Error('Provider rejected request');
+    } else if (smtp) {
+      const result = await smtp.sendMail(mail);
+      if (!result.accepted?.length) throw new Error('Recipient rejected');
+    } else {
+      entry.status = 'Disabled';
+      return entry;
+    }
+    entry.status = 'Accepted';
+    entry.delivered = true; // compatibility with earlier clients, provider acceptance only
+  } catch (err) {
+    entry.status = 'Failed';
+    console.error('Mail submission failed', provider, err.code || err.name);
+  }
+  return entry;
 }
 
-const send = async (to, subject, message, meta = {}) => {
-  const entry = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, to: to || 'unknown', subject, message, meta, at: new Date(), delivered: false };
-
-  if (transporter && to) {
-    try {
-      await transporter.sendMail({
-        from: process.env.EMAIL_FROM || `"QueueIt" <${process.env.SMTP_USER}>`,
-        to,
-        subject,
-        text: message
-      });
-      entry.delivered = true;
-    } catch (err) {
-      console.error(`[EMAIL FAILED] to ${to}:`, err.message);
-    }
-  } else {
-    console.log(`[MOCK EMAIL] -> ${entry.to} | ${subject} | ${message}`);
-  }
-
-  recent.unshift(entry);
-  if (recent.length > MAX_LOG) recent.length = MAX_LOG;
-  return entry;
-};
-
 module.exports = {
+  provider,
+  booking: (user, queue, token) => send(user.email, 'Booking confirmed — ' + queue.name,
+    'Token #' + token.tokenNumber + ' for ' + queue.name + ' is booked for ' +
+    token.scheduledFor.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST. Track your visit at ' +
+    (process.env.FRONTEND_URL || 'https://queueit-kv1.vercel.app').split(',')[0] + '/track/' + token._id),
   vendorApproved: (venue, ownerEmail) =>
     send(ownerEmail || venue.email, 'Your venue is approved!', `Your venue "${venue.name}" has been approved — you're live on QueueIt.`, { venueId: venue._id }),
 
@@ -60,11 +61,11 @@ module.exports = {
     send(user?.email, `You're up! — ${queueName}`, `You're up! Token #${tokenNumber} — please check in for ${queueName} now.`, { userId: user?._id }),
 
   slotShifted: (user, queueName, newTime) =>
-    send(user?.email, `Your slot time changed — ${queueName}`, `Your slot for ${queueName} moved to ${new Date(newTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`, { userId: user?._id }),
+    send(user?.email, `Your slot time changed — ${queueName}`, `Your slot for ${queueName} moved to ${new Date(newTime).toLocaleTimeString([], { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}.`, { userId: user?._id }),
 
   staffAdded: (user, venueName) =>
     send(user?.email, `You've been added to ${venueName} on QueueIt`, `You've been added as staff for ${venueName}. Log in with your email to see your assigned queues.`, { userId: user?._id }),
 
   getRecent: (limit = 50) => recent.slice(0, limit),
-  isLiveSendingEnabled: () => Boolean(smtpConfigured)
+  isLiveSendingEnabled: () => provider !== 'Disabled'
 };

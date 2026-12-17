@@ -20,7 +20,7 @@ export default function Register() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const destination = state?.from?.startsWith('/venues/') ? state.from : '/';
+  const destination = /^\/(venues|track)\//.test(state?.from) ? state.from : '/';
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 

@@ -15,18 +15,24 @@ export default function LiveTracking() {
   const [loading, setLoading] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [live, setLive] = useState(false);
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const load = useCallback(() => {
-    api.getTokenStatus(tokenId).then(setData).catch(() => {}).finally(() => setLoading(false));
+    api.getTokenStatus(tokenId).then(result => { setData(result); setOffline(false); }).catch(() => { setOffline(true); setLive(false); }).finally(() => setLoading(false));
   }, [tokenId]);
 
   useEffect(() => { load(); }, [load]);
 
   useSocketRoom(`token:${tokenId}`, 'status-update', useCallback((payload) => {
     setLive(true);
+    if (payload.status) {
+      setData(prev => prev && ({ ...prev, token: { ...prev.token, status: payload.status } }));
+      return;
+    }
     setData((prev) => prev ? {
       ...prev,
       position: payload.position,
@@ -60,18 +66,19 @@ export default function LiveTracking() {
     return <Shell><div className="page"><div className="center-note">Loading your status…</div></div></Shell>;
   }
   if (!data) {
-    return <Shell><div className="page"><div className="center-note">Token not found.</div></div></Shell>;
+    return <Shell><div className="page"><div className="center-note">Unable to load this ticket. <button className="chip" onClick={load}>Retry</button></div></div></Shell>;
   }
 
   const status = data.token.status;
-  const isYourTurn = status === 'waiting' && data.position === 0;
+  const isYourTurn = status === 'waiting' && data.position === 0 &&
+    (!isBooked || data.token.checkedIn || Date.parse(data.token.scheduledFor) <= Date.now());
 
   return (
     <Shell>
       <div className="page tracking">
         <div className="page-header">
           <p className="eyebrow">
-            {live ? <><span className="live-pulse-dot" /> Live</> : 'Live tracking'}
+            {offline ? 'Reconnecting · showing last update' : live ? <><span className="live-pulse-dot" /> Live</> : 'Live tracking'}
           </p>
           <h1 style={{ fontSize: 24 }}>{data.queueName}</h1>
           <p className="muted"><Ticket size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Token <span className="token-badge">#{data.token.tokenNumber}</span></p>
@@ -124,7 +131,14 @@ export default function LiveTracking() {
               <QueueVisualizer count={data.position + 1} yourPosition={data.position} />
             </div>
 
-            <button className="btn ghost block" onClick={() => setConfirmOpen(true)} style={{ marginTop: 6 }}>
+            {isBooked && (data.token.checkedIn ? <p className="info-box">Checked in</p> :
+              <button className="btn primary block" disabled={checking} onClick={async () => {
+                setChecking(true);
+                try { await api.checkIn(tokenId); load(); }
+                catch (err) { showToast(err.message, 'error'); }
+                finally { setChecking(false); }
+              }}>{checking ? 'Checking in…' : 'I’ve arrived · Check in'}</button>)}
+            <button className="btn ghost block"  onClick={() => setConfirmOpen(true)} style={{ marginTop: 6 }}>
               {isBooked ? 'Cancel booking' : 'Leave queue'}
             </button>
           </>

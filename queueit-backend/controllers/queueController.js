@@ -6,7 +6,7 @@ const { getOrGenerateSlotsForDay } = require('../services/slotService');
 const { recomputeQueue } = require('../services/recomputeService');
 const { getIO } = require('../services/socket');
 
-const todayStr = () => new Date().toISOString().split('T')[0];
+const { todayStr } = require('../services/slotService');
 
 const ensureSlotsFor = async (queue, dateStr = todayStr()) => {
   const venue = await Venue.findById(queue.venueId);
@@ -25,6 +25,7 @@ const currentEtaMinutes = async (queue) => {
 };
 
 const venueIsOpenNow = (venue) => {
+  if (!venue || venue.approvalStatus !== 'approved') return { open: false, reason: 'Venue unavailable' };
   if (venue.suspended) return { open: false, reason: 'This venue has been temporarily suspended.' };
   if (venue.pausedToday) return { open: false, reason: venue.pauseLabel || 'This venue is on a short break right now.' };
   return { open: true, reason: null };
@@ -52,6 +53,7 @@ const joinNow = async (req, res) => {
 
     let assignedSlot = null;
     for (const slot of candidateSlots) {
+      if (slot.slotTime <= new Date()) continue;
       const activeBookings = slot.bookings.filter((b) => b.status !== 'cancelled');
       if (activeBookings.length < slot.capacity) {
         assignedSlot = slot;
@@ -117,7 +119,7 @@ const getAvailableSlots = async (req, res) => {
           seatsLeft: slot.capacity - activeBookings.length
         };
       })
-      .filter((s) => s.seatsLeft > 0);
+      .filter((s) => s.seatsLeft > 0 && s.slotTime > new Date());
 
     res.json({ slots: availableSlots, closed: false, reason: null });
   } catch (err) {
@@ -131,6 +133,7 @@ const bookSlot = async (req, res) => {
     const slot = await Slot.findById(req.params.slotId);
     if (!slot) return res.status(404).json({ message: 'Slot not found' });
 
+    if (slot.slotTime <= new Date()) return res.status(409).json({ message: 'This time has passed. Choose another time.' });
     const queue = await Queue.findById(slot.queueId);
     if (!queue || !queue.isActive) {
       return res.status(409).json({ message: 'This queue is currently paused and not accepting bookings' });
@@ -167,6 +170,7 @@ const bookSlot = async (req, res) => {
     });
 
     await recomputeQueue(slot.queueId);
+    require('../services/notificationService').booking(req.user, queue, token);
 
     res.status(201).json({ message: 'Slot booked successfully', token });
   } catch (err) {
@@ -183,12 +187,13 @@ const checkIn = async (req, res) => {
       return res.status(403).json({ message: 'Not your token' });
     }
 
+    if (!token.scheduledFor || token.status !== 'waiting') return res.status(409).json({ message: 'No active booking to check in.' });
     token.checkedIn = true;
     await token.save();
 
     const slot = await Slot.findById(token.slotId);
     if (slot) {
-      const booking = slot.bookings.id(token._id) || slot.bookings.find((b) => String(b.userId) === String(req.user._id));
+      const booking = slot.bookings.find((b) => b.status === 'reserved' && String(b.userId) === String(req.user._id));
       if (booking) {
         booking.status = 'checked_in';
         booking.checkedInAt = new Date();
@@ -276,7 +281,8 @@ const getTokenStatus = async (req, res) => {
     });
 
     const avgServiceTime = queue.rollingAvgServiceTime || queue.averageServiceTime;
-    const estimatedSecondsRemaining = position * avgServiceTime;
+    const scheduledDelay = token.scheduledFor ? Math.max(0, (token.scheduledFor - Date.now()) / 1000) : 0;
+    const estimatedSecondsRemaining = Math.max(position * avgServiceTime, scheduledDelay);
 
     res.json({
       token,

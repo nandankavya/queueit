@@ -277,7 +277,7 @@ const getAnalyticsCsv = async (req, res) => {
 // ---------- Notification feed (demo visibility into the mock transport) ----------
 
 const getNotificationFeed = async (req, res) => {
-  res.json({ notifications: notify.getRecent(50), liveSendingEnabled: notify.isLiveSendingEnabled() });
+  res.json({ notifications: notify.getRecent(50), provider: notify.provider, liveSendingEnabled: notify.isLiveSendingEnabled() });
 };
 
 module.exports = {

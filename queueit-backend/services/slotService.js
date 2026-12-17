@@ -2,12 +2,10 @@ const Slot = require('../models/Slot');
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-const parseHHMM = (dateBase, hhmm) => {
-  const [h, m] = hhmm.split(':').map(Number);
-  const d = new Date(dateBase);
-  d.setHours(h, m || 0, 0, 0);
-  return d;
-};
+// QueueIt currently uses one local business timezone across Indian venues.
+const localDate = date => new Date(date.getTime() + 330 * 60000).toISOString().slice(0,10);
+const todayStr = () => localDate(new Date());
+const parseHHMM = (dateBase, hhmm) => new Date(localDate(dateBase) + 'T' + hhmm + ':00+05:30');
 
 /**
  * Resolves the open window for a venue on a given date, honoring:
@@ -17,14 +15,14 @@ const parseHHMM = (dateBase, hhmm) => {
  * Returns { open: Date, close: Date, breaks: [{start:Date,end:Date,label}] } or null if closed.
  */
 const getVenueOpenWindowForDate = (venue, dateObj) => {
-  const dateStr = dateObj.toISOString().split('T')[0];
+  const dateStr = localDate(dateObj);
 
   const exception = (venue.exceptionDates || []).find(
     (ex) => new Date(ex.date).toISOString().split('T')[0] === dateStr
   );
   if (exception && exception.isClosed) return null;
 
-  const dayKey = DAY_KEYS[dateObj.getDay()];
+  const dayKey = DAY_KEYS[new Date(dateStr).getUTCDay()];
   const hours = (venue.weeklyHours || []).find((h) => h.day === dayKey);
 
   if (!hours || hours.isClosed || !hours.open || !hours.close) return null;
@@ -54,7 +52,7 @@ const getOrGenerateSlotsForDay = async ({ queue, venue, dateStr, bufferSeconds =
   const existing = await Slot.find({ queueId: queue._id, date: dateStr }).sort({ slotTime: 1 });
   if (existing.length > 0) return { slots: existing, closed: false, reason: null };
 
-  const dateObj = new Date(`${dateStr}T00:00:00`);
+  const dateObj = new Date(`${dateStr}T00:00:00+05:30`);
   const window = getVenueOpenWindowForDate(venue, dateObj);
 
   if (!window) {
@@ -87,4 +85,4 @@ const getOrGenerateSlotsForDay = async ({ queue, venue, dateStr, bufferSeconds =
   return { slots: created, closed: false, reason: null };
 };
 
-module.exports = { getOrGenerateSlotsForDay, getVenueOpenWindowForDate };
+module.exports = { todayStr, getOrGenerateSlotsForDay, getVenueOpenWindowForDate };

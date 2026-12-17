@@ -46,6 +46,7 @@ export default function BookSlot() {
         navigate(`/track/${err.existingTokenId}`);
       } else {
         showToast(err.message || 'Could not book', 'error');
+        retry(n => n + 1);
       }
     } finally {
       setBooking(null);

@@ -11,7 +11,7 @@ const notify = require('./../services/notificationService');
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const todayStr = () => new Date().toISOString().split('T')[0];
+const { todayStr } = require('../services/slotService');
 
 // Every walk-in / merchant-added customer needs a real User record now that email
 // is mandatory platform-wide (it's how every notification actually gets sent).
@@ -39,6 +39,7 @@ const finalizeToken = async (token, status) => {
   token.actualWaitMinutes = Math.max(0, Math.round((token.resolvedAt - token.joinedAt) / 60000));
   await token.save();
 
+  getIO().to('token:' + token._id).emit('status-update', { status });
   const user = await User.findById(token.userId);
   if (user) {
     user.history.push({ queueId: token.queueId, tokenNumber: token.tokenNumber, status, servedAt: token.resolvedAt });
@@ -222,9 +223,14 @@ const addStaffMember = async (req, res) => {
     if (!phone || !PHONE_REGEX.test(phone.trim())) return res.status(400).json({ message: 'Please enter a valid 10-digit phone number' });
 
     let user = await User.findOne({ email: email.trim().toLowerCase() });
-    if (!user) {
-      user = await User.create({ name: name.trim(), email: email.trim().toLowerCase(), phone: phone.trim(), role: 'staff' });
-    } else if (user.role === 'user') {
+    if (!user?.password || user.phone !== phone.trim() || !['staff','user'].includes(user.role)) {
+      return res.status(409).json({ message: 'Use the email and phone of a registered customer or staff account with a password.' });
+    }
+    if (!Array.isArray(assignedQueueIds) || !assignedQueueIds.length ||
+        assignedQueueIds.some(id => !venue.queues.some(q => String(q) === id))) {
+      return res.status(400).json({ message: 'Select at least one queue belonging to this venue.' });
+    }
+    if (user.role === 'user') {
       user.role = 'staff';
       await user.save();
     }
@@ -333,7 +339,7 @@ const serveNext = async (req, res) => {
     await queue.save();
 
     const next = await QueueToken.findOne({ queueId: queue._id, status: 'waiting' }).sort({ tokenNumber: 1 }).populate('userId', 'name email');
-    if (next) notify.yourTurn(next.userId, queue.name, next.tokenNumber);
+    if (next && (!next.scheduledFor || next.checkedIn || next.scheduledFor <= new Date())) notify.yourTurn(next.userId, queue.name, next.tokenNumber);
 
     await recomputeQueue(queue._id);
 
@@ -403,6 +409,7 @@ const addWalkIn = async (req, res) => {
 
     let assignedSlot = null;
     for (const slot of slots) {
+      if (slot.slotTime <= new Date()) continue;
       const activeBookings = slot.bookings.filter((b) => b.status !== 'cancelled');
       if (activeBookings.length < slot.capacity) { assignedSlot = slot; break; }
     }

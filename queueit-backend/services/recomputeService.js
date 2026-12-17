@@ -3,7 +3,7 @@ const QueueToken = require('../models/QueueToken');
 const { getIO } = require('./socket');
 const notify = require('./notificationService');
 
-const HEADS_UP_THRESHOLDS = [15, 5]; // minutes — checked high to low
+const HEADS_UP_THRESHOLDS = [5, 15];
 
 /**
  * Recomputes position + ETA for every waiting token in a queue, fires heads-up
@@ -19,7 +19,7 @@ const recomputeQueue = async (queueId) => {
 
   const waiting = await QueueToken.find({ queueId, status: 'waiting' })
     .sort({ tokenNumber: 1 })
-    .populate('userId', 'name phone');
+    .populate('userId', 'name email');
 
   const avgServiceTime = queue.rollingAvgServiceTime || queue.averageServiceTime;
   const io = getIO();
@@ -27,12 +27,12 @@ const recomputeQueue = async (queueId) => {
   for (let i = 0; i < waiting.length; i++) {
     const token = waiting[i];
     const position = i; // people strictly ahead
-    const estimatedMinutesRemaining = Math.round((position * avgServiceTime) / 60);
+    const estimatedMinutesRemaining = Math.round(Math.max(position * avgServiceTime, token.scheduledFor ? (token.scheduledFor - Date.now()) / 1000 : 0) / 60);
 
     let crossed = null;
     for (const threshold of HEADS_UP_THRESHOLDS) {
       const alreadySent = token.lastNotifiedThreshold != null && token.lastNotifiedThreshold <= threshold;
-      if (estimatedMinutesRemaining <= threshold && !alreadySent) {
+      if (position > 0 && estimatedMinutesRemaining > 0 && estimatedMinutesRemaining <= threshold && !alreadySent) {
         crossed = threshold;
         break;
       }
@@ -40,7 +40,7 @@ const recomputeQueue = async (queueId) => {
     if (crossed !== null) {
       token.lastNotifiedThreshold = crossed;
       await token.save();
-      notify.headsUp(token.userId, queue.name, crossed);
+      notify.headsUp(token.userId, queue.name, estimatedMinutesRemaining);
     }
 
     io.to(`token:${token._id}`).emit('status-update', {

@@ -410,7 +410,7 @@ function StaffTab() {
   return (
     <div>
       <p className="section-title"><ShieldCheck size={16} /> Staff — scoped to specific queues</p>
-      <p className="muted" style={{ marginBottom: 14 }}>Staff accounts can only see and manage the queues you assign them — not your settings, records, or other queues.</p>
+      <p className="muted" style={{ marginBottom: 14 }}>Ask staff to register as customers first. Enter their registered email and phone, then assign their queues. This switches their account to staff.</p>
 
       {loading ? <CardSkeleton count={1} /> : (
         <div className="card" style={{ paddingLeft: 20, marginBottom: 18 }}>

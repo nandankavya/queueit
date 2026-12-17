@@ -48,6 +48,7 @@ export const api = {
   getSlots: (queueId, date) => request(`/queues/${queueId}/slots${date ? `?date=${date}` : ''}`, { auth: false }),
   bookSlot: (slotId) => request(`/slots/${slotId}/book`, { method: 'POST' }),
   getTokenStatus: (tokenId) => request(`/tokens/${tokenId}`),
+  checkIn: (tokenId) => request(`/tokens/${tokenId}/checkin`, { method: 'PATCH' }),
   cancelToken: (tokenId) => request(`/tokens/${tokenId}/cancel`, { method: 'PATCH' }),
 
   // Vendor: venue

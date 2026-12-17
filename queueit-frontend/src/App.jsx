@@ -11,7 +11,7 @@ import { useAuth } from './AuthContext.jsx';
 
 function RequireAuth({ children, roles }) {
   const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" state={{ from: window.location.pathname }} replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;
 }

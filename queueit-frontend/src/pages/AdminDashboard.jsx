@@ -341,9 +341,9 @@ function NotificationsTab() {
     <div>
       <p className="section-title"><Mail size={16} /> Email notifications</p>
       <div className="info-box" style={!liveSendingEnabled ? { background: 'var(--line-soft)', color: 'var(--muted)', borderColor: 'var(--line)' } : {}}>
-        {liveSendingEnabled
-          ? 'SMTP is configured — these emails were actually sent.'
-          : 'SMTP is not configured — running in mock mode. Every email below was logged, not delivered. Add SMTP_HOST/SMTP_USER/SMTP_PASS to .env to send for real.'}
+        {loading ? 'Checking email settings…' : liveSendingEnabled
+          ? 'Sending enabled. Accepted means the provider accepted the message. Inbox delivery is unconfirmed.'
+          : 'Automatic email is disabled. Configure RESEND_API_KEY and EMAIL_FROM or SMTP on the backend.'}
       </div>
       {loading ? <CardSkeleton count={2} /> : (
         <DataTable
@@ -351,7 +351,7 @@ function NotificationsTab() {
             { key: 'to', label: 'To', mono: true },
             { key: 'subject', label: 'Subject' },
             { key: 'message', label: 'Message' },
-            { key: 'delivered', label: 'Status', render: (n) => <span className={`badge ${n.delivered ? '' : 'neutral'}`}>{n.delivered ? 'Sent' : 'Mock'}</span> },
+            { key: 'delivered', label: 'Status', render: (n) => <span className={`badge ${n.delivered ? '' : 'neutral'}`}>{n.status || (n.delivered ? 'Accepted' : liveSendingEnabled ? 'Failed' : 'Disabled')}</span> },
             { key: 'at', label: 'Time', render: (n) => new Date(n.at).toLocaleString() }
           ]}
           rows={notifications}
